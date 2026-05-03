@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build outputs
+dist/
+**/dist/
+
+# Local runtime data and generated media
+data/generated-audio/
+data/generated-images/
+data/generated-videos/
+data/imports/
+
+# Browser collector profiles contain cookies, login state, cache, and history.
+.collector/
+
+# Local environment and machine files
+.env
+.env.*
+!.env.example
+.DS_Store
+**/.DS_Store
+
+# Nested tool state
+**/.claude/settings.local.json
+
+# Nested repositories should not be vendored into this repository.
+**/.git/
+
+# Legacy local snapshot kept outside the current package.
+20260302-V4/
