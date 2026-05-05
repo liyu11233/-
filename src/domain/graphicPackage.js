@@ -470,6 +470,18 @@ function svgDefs(uid, palette) {
 function productMockup({ x, y, scale, product, uid, palette }) {
   const productName = product.standard.name;
   const imageName = product.standard.images?.[0] ?? "";
+  const imageData = product.advanced?.imageData ?? "";
+
+  if (imageData) {
+    return `<g transform="translate(${x} ${y}) rotate(-8) scale(${scale})" filter="url(#${uid}-shadow)">
+    <rect x="0" y="0" width="330" height="400" rx="38" fill="${palette.paper}"/>
+    <image href="${escapeXml(imageData)}" x="18" y="18" width="294" height="294" preserveAspectRatio="xMidYMid meet"/>
+    <rect x="18" y="18" width="294" height="294" rx="24" fill="none" stroke="${palette.ink}" stroke-width="3" opacity="0.16"/>
+    <text x="38" y="354" fill="${palette.ink}" font-size="28" font-family="${sansFont()}" font-weight="900">${escapeXml(truncate(productName, 8))}</text>
+    <text x="38" y="384" fill="${palette.ink}" font-size="18" font-family="${sansFont()}" font-weight="800" opacity="0.62">${escapeXml(truncate(imageName || "UPLOADED IMAGE", 16))}</text>
+  </g>`;
+  }
+
   return `<g transform="translate(${x} ${y}) rotate(-8) scale(${scale})" filter="url(#${uid}-shadow)">
     <rect x="0" y="0" width="330" height="400" rx="38" fill="url(#${uid}-pack)"/>
     <rect x="24" y="24" width="282" height="352" rx="28" fill="none" stroke="${palette.paper}" stroke-width="4" opacity="0.54"/>

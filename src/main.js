@@ -45,6 +45,9 @@ const defaultDrafts = {
   product: {
     name: "晚安精油贴",
     images: "sleep-patch.png",
+    imageData: "",
+    imageMime: "",
+    imageFileName: "",
     usage: "贴即可",
     coreEffect: "通过味道解决失眠问题。",
     targetAudience: "失眠人群",
@@ -197,7 +200,7 @@ function renderSetupStage() {
         <form id="product-form" class="form-grid" data-draft-key="product">
           ${renderProductHistoryPicker()}
           <label>产品名称<input name="name" required value="${escapeAttr(productDraft.name)}" /></label>
-          <label>产品图片名<input name="images" required value="${escapeAttr(productDraft.images)}" /></label>
+          ${renderProductImageField(productDraft)}
           <label>使用方法<textarea name="usage" required>${escapeHtml(productDraft.usage)}</textarea></label>
           <label>核心作用<textarea name="coreEffect" required>${escapeHtml(productDraft.coreEffect)}</textarea></label>
           <label>目标人群<input name="targetAudience" required value="${escapeAttr(productDraft.targetAudience)}" /></label>
@@ -477,6 +480,8 @@ function bindEvents() {
   document.querySelector("[data-action='reset']")?.addEventListener("click", handleReset);
   document.querySelector("[data-action='test-model-gateway']")?.addEventListener("click", handleModelGatewayTest);
   document.querySelector("[data-action='load-product-history']")?.addEventListener("change", handleLoadProductHistory);
+  document.querySelector("[data-action='new-product']")?.addEventListener("click", handleNewProduct);
+  document.querySelector("[data-action='upload-product-image']")?.addEventListener("change", handleProductImageUpload);
   document.querySelector("[data-action='load-account-history']")?.addEventListener("change", handleLoadAccountHistory);
   document.querySelectorAll("[data-action='select-stage']").forEach((button) => button.addEventListener("click", handleSelectStage));
   document.querySelectorAll("[data-action='select-path']").forEach((button) => button.addEventListener("click", handleSelectPath));
@@ -946,6 +951,46 @@ function handleLoadProductHistory(event) {
     persistDraft("product", productToDraft(product));
   }
   render();
+}
+
+function handleNewProduct() {
+  selectedProductHistoryId = "";
+  persistDraft("ui", { selectedProductHistoryId });
+  persistDraft("product", { ...defaultDrafts.product });
+  showToast("已切换为新增产品", "info");
+  render();
+}
+
+async function handleProductImageUpload(event) {
+  const input = event.currentTarget;
+  const file = input.files?.[0];
+
+  if (!file) {
+    return;
+  }
+
+  if (!file.type.startsWith("image/")) {
+    showToast("请选择图片文件", "error");
+    input.value = "";
+    return;
+  }
+
+  try {
+    const imageData = await readFileAsDataUrl(file);
+    const form = input.closest("form");
+
+    form.querySelector("[name='images']").value = file.name;
+    form.querySelector("[name='imageData']").value = imageData;
+    form.querySelector("[name='imageMime']").value = file.type;
+    form.querySelector("[name='imageFileName']").value = file.name;
+    persistDraft("product", formToDraft(form));
+    showToast("产品图片已载入，保存后会写入产品档案", "info");
+    render();
+  } catch (error) {
+    showToast(`图片读取失败：${error.message}`, "error");
+  } finally {
+    input.value = "";
+  }
 }
 
 function handleLoadAccountHistory(event) {
@@ -1518,6 +1563,9 @@ function handleProductSubmit(event) {
     const product = createProductProfile({
       name: text(form, "name"),
       images: list(form, "images"),
+      imageData: text(form, "imageData"),
+      imageMime: text(form, "imageMime"),
+      imageFileName: text(form, "imageFileName"),
       usage: text(form, "usage"),
       coreEffect: text(form, "coreEffect"),
       targetAudience: text(form, "targetAudience"),
@@ -1842,13 +1890,9 @@ function renderProductOptions(placeholder = "", selectedValue = "") {
 }
 
 function renderProductHistoryPicker() {
-  if (workspace.products.length === 0) {
-    return `<label class="form-wide">历史产品<select disabled><option>暂无历史产品</option></select></label>`;
-  }
-
-  return `
-    <label class="form-wide">历史产品
-      <select data-action="load-product-history">
+  const select = workspace.products.length === 0
+    ? `<select disabled><option>暂无历史产品</option></select>`
+    : `<select data-action="load-product-history">
         <option value="">使用默认产品</option>
         ${workspace.products
           .map(
@@ -1856,8 +1900,36 @@ function renderProductHistoryPicker() {
               `<option value="${product.id}" ${product.id === selectedProductHistoryId ? "selected" : ""}>${escapeHtml(product.standard.name)}</option>`
           )
           .join("")}
-      </select>
-    </label>
+      </select>`;
+
+  return `
+    <div class="form-wide history-control">
+      <label>历史产品${select}</label>
+      <button class="secondary-action" type="button" data-action="new-product">新增产品</button>
+    </div>
+  `;
+}
+
+function renderProductImageField(productDraft) {
+  const hasUploadedImage = Boolean(productDraft.imageData);
+  const preview = hasUploadedImage
+    ? `<img src="${escapeAttr(productDraft.imageData)}" alt="${escapeAttr(productDraft.imageFileName || productDraft.images || "产品图片预览")}" />`
+    : `<span>未上传</span>`;
+
+  return `
+    <div class="product-image-field">
+      <label>产品图片名
+        <input name="images" required value="${escapeAttr(productDraft.images)}" />
+      </label>
+      <input type="hidden" name="imageData" value="${escapeAttr(productDraft.imageData)}" />
+      <input type="hidden" name="imageMime" value="${escapeAttr(productDraft.imageMime)}" />
+      <input type="hidden" name="imageFileName" value="${escapeAttr(productDraft.imageFileName)}" />
+      <input class="visually-hidden" type="file" accept="image/*" data-action="upload-product-image" id="product-image-upload" />
+      <div class="product-image-field__actions">
+        <label class="secondary-action file-upload-button" for="product-image-upload">上传图片</label>
+        <div class="product-image-preview" aria-label="产品图片预览">${preview}</div>
+      </div>
+    </div>
   `;
 }
 
@@ -2806,6 +2878,9 @@ function productToDraft(product) {
   return {
     name: product.standard?.name ?? "",
     images: (product.standard?.images ?? []).join(", "),
+    imageData: product.advanced?.imageData ?? "",
+    imageMime: product.advanced?.imageMime ?? "",
+    imageFileName: product.advanced?.imageFileName ?? "",
     usage: product.standard?.usage ?? "",
     coreEffect: product.standard?.coreEffect ?? "",
     targetAudience: product.standard?.targetAudience ?? "",
@@ -2830,6 +2905,15 @@ function formToDraft(form) {
   return Object.fromEntries(
     [...new FormData(form).entries()].map(([key, value]) => [key, String(value ?? "")])
   );
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener("load", () => resolve(String(reader.result ?? "")));
+    reader.addEventListener("error", () => reject(reader.error ?? new Error("无法读取文件")));
+    reader.readAsDataURL(file);
+  });
 }
 
 function persistDraft(key, draft) {

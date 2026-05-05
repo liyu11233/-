@@ -102,7 +102,10 @@ export function createProductProfile(input) {
       usageScenarios: [...(input.usageScenarios ?? [])],
       differentiators: [...(input.differentiators ?? [])],
       forbiddenClaims: [...(input.forbiddenClaims ?? [])],
-      tonePreference: String(input.tonePreference ?? "").trim()
+      tonePreference: String(input.tonePreference ?? "").trim(),
+      imageData: String(input.imageData ?? "").trim(),
+      imageMime: String(input.imageMime ?? "").trim(),
+      imageFileName: String(input.imageFileName ?? "").trim()
     }
   };
 }

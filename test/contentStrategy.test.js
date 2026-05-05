@@ -52,12 +52,17 @@ test("creates a product profile with required standard fields and optional advan
     usageScenarios: ["睡前 20 分钟", "周末独处"],
     differentiators: ["比普通小夜灯更有沉浸感"],
     forbiddenClaims: ["治疗失眠"],
-    tonePreference: "温柔、克制、真实体验感"
+    tonePreference: "温柔、克制、真实体验感",
+    imageData: "data:image/png;base64,abc",
+    imageMime: "image/png",
+    imageFileName: "product-main.png"
   });
 
   assert.equal(profile.status, "ready");
   assert.equal(profile.standard.name, "星空香薰灯");
   assert.deepEqual(profile.advanced.forbiddenClaims, ["治疗失眠"]);
+  assert.equal(profile.advanced.imageData, "data:image/png;base64,abc");
+  assert.equal(profile.advanced.imageFileName, "product-main.png");
 });
 
 test("rejects a product profile when a required standard field is missing", () => {
