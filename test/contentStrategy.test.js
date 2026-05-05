@@ -53,6 +53,10 @@ test("creates a product profile with required standard fields and optional advan
     differentiators: ["比普通小夜灯更有沉浸感"],
     forbiddenClaims: ["治疗失眠"],
     tonePreference: "温柔、克制、真实体验感",
+    imageAssets: [
+      { name: "front.png", mime: "image/png", data: "data:image/png;base64,front" },
+      { name: "box.jpg", mime: "image/jpeg", data: "data:image/jpeg;base64,box" }
+    ],
     imageData: "data:image/png;base64,abc",
     imageMime: "image/png",
     imageFileName: "product-main.png"
@@ -61,6 +65,8 @@ test("creates a product profile with required standard fields and optional advan
   assert.equal(profile.status, "ready");
   assert.equal(profile.standard.name, "星空香薰灯");
   assert.deepEqual(profile.advanced.forbiddenClaims, ["治疗失眠"]);
+  assert.equal(profile.advanced.imageAssets.length, 2);
+  assert.equal(profile.advanced.imageAssets[1].name, "box.jpg");
   assert.equal(profile.advanced.imageData, "data:image/png;base64,abc");
   assert.equal(profile.advanced.imageFileName, "product-main.png");
 });

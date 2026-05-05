@@ -45,6 +45,7 @@ const defaultDrafts = {
   product: {
     name: "晚安精油贴",
     images: "sleep-patch.png",
+    imageAssets: "[]",
     imageData: "",
     imageMime: "",
     imageFileName: "",
@@ -957,34 +958,39 @@ function handleNewProduct() {
   selectedProductHistoryId = "";
   persistDraft("ui", { selectedProductHistoryId });
   persistDraft("product", { ...defaultDrafts.product });
-  showToast("已切换为新增产品", "info");
+  showToast("已切换为默认产品字段", "info");
   render();
 }
 
 async function handleProductImageUpload(event) {
   const input = event.currentTarget;
-  const file = input.files?.[0];
+  const files = [...(input.files ?? [])];
 
-  if (!file) {
+  if (files.length === 0) {
     return;
   }
 
-  if (!file.type.startsWith("image/")) {
+  if (files.some((file) => !file.type.startsWith("image/"))) {
     showToast("请选择图片文件", "error");
     input.value = "";
     return;
   }
 
   try {
-    const imageData = await readFileAsDataUrl(file);
+    const uploadedAssets = await Promise.all(files.map(readImageFileAsset));
     const form = input.closest("form");
+    const existingAssets = parseImageAssets(form.querySelector("[name='imageAssets']").value);
+    const imageAssets = uniqueImageAssets([...existingAssets, ...uploadedAssets]);
+    const imageNames = imageAssets.map((asset) => asset.name).join(", ");
+    const firstAsset = imageAssets[0] ?? { data: "", mime: "", name: "" };
 
-    form.querySelector("[name='images']").value = file.name;
-    form.querySelector("[name='imageData']").value = imageData;
-    form.querySelector("[name='imageMime']").value = file.type;
-    form.querySelector("[name='imageFileName']").value = file.name;
+    form.querySelector("[name='images']").value = imageNames;
+    form.querySelector("[name='imageAssets']").value = JSON.stringify(imageAssets);
+    form.querySelector("[name='imageData']").value = firstAsset.data;
+    form.querySelector("[name='imageMime']").value = firstAsset.mime;
+    form.querySelector("[name='imageFileName']").value = firstAsset.name;
     persistDraft("product", formToDraft(form));
-    showToast("产品图片已载入，保存后会写入产品档案", "info");
+    showToast(`已载入 ${files.length} 张图片，保存后写入产品档案`, "info");
     render();
   } catch (error) {
     showToast(`图片读取失败：${error.message}`, "error");
@@ -1563,6 +1569,7 @@ function handleProductSubmit(event) {
     const product = createProductProfile({
       name: text(form, "name"),
       images: list(form, "images"),
+      imageAssets: parseImageAssets(text(form, "imageAssets")),
       imageData: text(form, "imageData"),
       imageMime: text(form, "imageMime"),
       imageFileName: text(form, "imageFileName"),
@@ -1905,29 +1912,39 @@ function renderProductHistoryPicker() {
   return `
     <div class="form-wide history-control">
       <label>历史产品${select}</label>
-      <button class="secondary-action" type="button" data-action="new-product">新增产品</button>
+      <button class="secondary-action" type="button" data-action="new-product">使用默认产品</button>
     </div>
   `;
 }
 
 function renderProductImageField(productDraft) {
-  const hasUploadedImage = Boolean(productDraft.imageData);
-  const preview = hasUploadedImage
-    ? `<img src="${escapeAttr(productDraft.imageData)}" alt="${escapeAttr(productDraft.imageFileName || productDraft.images || "产品图片预览")}" />`
-    : `<span>未上传</span>`;
+  const imageAssets = draftImageAssets(productDraft);
+  const preview = imageAssets.length > 0
+    ? imageAssets
+        .map(
+          (asset) => `
+            <figure class="product-image-preview">
+              <img src="${escapeAttr(asset.data)}" alt="${escapeAttr(asset.name)}" />
+              <figcaption>${escapeHtml(asset.name)}</figcaption>
+            </figure>
+          `
+        )
+        .join("")
+    : `<div class="product-image-preview product-image-preview--empty"><span>未上传</span></div>`;
 
   return `
     <div class="product-image-field">
       <label>产品图片名
         <input name="images" required value="${escapeAttr(productDraft.images)}" />
       </label>
+      <input type="hidden" name="imageAssets" value="${escapeAttr(productDraft.imageAssets)}" />
       <input type="hidden" name="imageData" value="${escapeAttr(productDraft.imageData)}" />
       <input type="hidden" name="imageMime" value="${escapeAttr(productDraft.imageMime)}" />
       <input type="hidden" name="imageFileName" value="${escapeAttr(productDraft.imageFileName)}" />
-      <input class="visually-hidden" type="file" accept="image/*" data-action="upload-product-image" id="product-image-upload" />
+      <input class="visually-hidden" type="file" accept="image/*" multiple data-action="upload-product-image" id="product-image-upload" />
       <div class="product-image-field__actions">
         <label class="secondary-action file-upload-button" for="product-image-upload">上传图片</label>
-        <div class="product-image-preview" aria-label="产品图片预览">${preview}</div>
+        <div class="product-image-preview-grid" aria-label="产品图片预览">${preview}</div>
       </div>
     </div>
   `;
@@ -2878,6 +2895,7 @@ function productToDraft(product) {
   return {
     name: product.standard?.name ?? "",
     images: (product.standard?.images ?? []).join(", "),
+    imageAssets: JSON.stringify(product.advanced?.imageAssets ?? legacyImageAssets(product)),
     imageData: product.advanced?.imageData ?? "",
     imageMime: product.advanced?.imageMime ?? "",
     imageFileName: product.advanced?.imageFileName ?? "",
@@ -2905,6 +2923,91 @@ function formToDraft(form) {
   return Object.fromEntries(
     [...new FormData(form).entries()].map(([key, value]) => [key, String(value ?? "")])
   );
+}
+
+function draftImageAssets(productDraft) {
+  const parsedAssets = parseImageAssets(productDraft.imageAssets);
+
+  if (parsedAssets.length > 0) {
+    return parsedAssets;
+  }
+
+  if (productDraft.imageData) {
+    return [
+      {
+        name: productDraft.imageFileName || productDraft.images || "product-image",
+        mime: productDraft.imageMime || "image/*",
+        data: productDraft.imageData
+      }
+    ];
+  }
+
+  return [];
+}
+
+function legacyImageAssets(product) {
+  const imageData = product.advanced?.imageData ?? "";
+
+  if (!imageData) {
+    return [];
+  }
+
+  return [
+    {
+      name: product.advanced?.imageFileName || product.standard?.images?.[0] || "product-image",
+      mime: product.advanced?.imageMime || "image/*",
+      data: imageData
+    }
+  ];
+}
+
+function parseImageAssets(value) {
+  if (Array.isArray(value)) {
+    return normalizeImageAssets(value);
+  }
+
+  try {
+    return normalizeImageAssets(JSON.parse(String(value || "[]")));
+  } catch {
+    return [];
+  }
+}
+
+function normalizeImageAssets(value) {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .map((asset) => ({
+      name: String(asset?.name ?? "").trim(),
+      mime: String(asset?.mime ?? "").trim(),
+      data: String(asset?.data ?? "").trim()
+    }))
+    .filter((asset) => asset.name && asset.data);
+}
+
+function uniqueImageAssets(assets) {
+  const seen = new Set();
+
+  return normalizeImageAssets(assets).filter((asset) => {
+    const key = `${asset.name}:${asset.data.length}`;
+
+    if (seen.has(key)) {
+      return false;
+    }
+
+    seen.add(key);
+    return true;
+  });
+}
+
+async function readImageFileAsset(file) {
+  return {
+    name: file.name,
+    mime: file.type,
+    data: await readFileAsDataUrl(file)
+  };
 }
 
 function readFileAsDataUrl(file) {

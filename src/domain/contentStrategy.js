@@ -80,6 +80,7 @@ export function createProductProfile(input) {
   }
 
   const now = new Date().toISOString();
+  const imageAssets = normalizeImageAssets(input.imageAssets);
 
   return {
     id: makeId("product"),
@@ -103,11 +104,26 @@ export function createProductProfile(input) {
       differentiators: [...(input.differentiators ?? [])],
       forbiddenClaims: [...(input.forbiddenClaims ?? [])],
       tonePreference: String(input.tonePreference ?? "").trim(),
+      imageAssets,
       imageData: String(input.imageData ?? "").trim(),
       imageMime: String(input.imageMime ?? "").trim(),
       imageFileName: String(input.imageFileName ?? "").trim()
     }
   };
+}
+
+function normalizeImageAssets(value) {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .map((item) => ({
+      name: String(item?.name ?? "").trim(),
+      mime: String(item?.mime ?? "").trim(),
+      data: String(item?.data ?? "").trim()
+    }))
+    .filter((item) => item.name && item.data);
 }
 
 export function selectAnalysisSamples(samples, options = {}) {
